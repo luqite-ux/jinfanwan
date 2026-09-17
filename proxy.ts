@@ -1,8 +1,10 @@
+import { NextResponse as ServiceGuardNextResponse, type NextRequest as ServiceGuardRequest } from 'next/server'
+import { isServiceGuardExcludedPath, isWebsiteServiceAvailable } from './lib/service-status'
 import { NextResponse, type NextRequest } from "next/server"
 
 import { SESSION_COOKIE } from "@/lib/admin-session"
 
-export function proxy(request: NextRequest) {
+function existingServiceExpiryIntegration(request: NextRequest) {
   const { pathname } = request.nextUrl
   const isPublicAdminPath = pathname === "/admin/login" || pathname === "/admin/logout"
 
@@ -17,3 +19,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = { matcher: ["/admin/:path*"] }
+
+export async function proxy(request: ServiceGuardRequest) {
+  if (!isServiceGuardExcludedPath(request.nextUrl.pathname) && !await isWebsiteServiceAvailable()) return ServiceGuardNextResponse.rewrite(new URL('/service-expired', request.url))
+  return existingServiceExpiryIntegration(request)
+}
